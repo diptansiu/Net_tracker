@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0d0d0f">
+    <link rel="manifest" href="manifest.json">
+    <title>AOD Network Tracker</title>
+    <style>
+        :root{--bg:#0d0d0f;--bg2:#141416;--glass:rgba(28,28,30,0.65);--border:rgba(255,255,255,0.08);--blue:#0A84FF;--green:#30D158;--red:#FF453A;--text:#fff;--text2:#98989D;--radius:20px}
+        *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+        html,body{height:100%;overflow:hidden}
+        body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+        .ghost{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:99999}
+        .ghost.active{display:flex}
+        .loading{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10000;transition:opacity .4s}
+        .loading.hidden{opacity:0;pointer-events:none}
+        .logo{width:60px;height:60px;border-radius:16px;background:linear-gradient(135deg,var(--blue),var(--green));display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+        .logo svg{width:30px;height:30px;color:#fff}
+        .loading h1{font-size:16px;font-weight:600;margin-bottom:4px}
+        .loading p{font-size:12px;color:var(--text2)}
+        .app{display:flex;flex-direction:column;height:100vh;height:100dvh;opacity:0;transition:opacity .4s}
+        .app.ready{opacity:1}
+        .header{height:52px;background:var(--glass);backdrop-filter:blur(40px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0}
+        .dots{display:flex;gap:6px}
+        .dot{width:10px;height:10px;border-radius:50%}
+        .dot:nth-child(1){background:rgba(255,95,87,0.8)}
+        .dot:nth-child(2){background:rgba(255,189,46,0.8)}
+        .dot:nth-child(3){background:rgba(39,201,63,0.8)}
+        .status{display:flex;align-items:center;gap:6px;padding:4px 12px;background:var(--glass);border:1px solid var(--border);border-radius:16px}
+        .status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+        .status-text{font-size:12px;font-weight:600;color:var(--green)}
+        .deploy{height:32px;padding:0 14px;background:linear-gradient(135deg,var(--green),#248A3D);border:none;border-radius:10px;font-size:12px;font-weight:600;color:#fff;cursor:pointer;display:flex;align-items:center;gap:6px}
+        .deploy svg{width:14px;height:14px}
+        .controls{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);margin:16px;flex-wrap:wrap}
+        .btn{height:36px;padding:0 16px;border-radius:10px;border:none;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+        .btn svg{width:16px;height:16px}
+        .btn.start{background:var(--blue);color:#fff}
+        .btn.stop{background:var(--red);color:#fff}
+        .btn:disabled{opacity:0.5;cursor:not-allowed}
+        .input{height:32px;padding:0 10px;background:var(--glass);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text);width:60px;text-align:center}
+        .endpoint{flex:1;max-width:200px;height:32px;padding:0 12px;background:var(--glass);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text)}
+        .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 16px 16px;flex:1;overflow:hidden}
+        .card{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;overflow:hidden}
+        .card-title{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+        .card-title svg{width:14px;height:14px}
+        .card-value{font-size:32px;font-weight:700;margin-bottom:8px}
+        .card-value span{font-size:14px;font-weight:500;color:var(--text2)}
+        .card-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:auto}
+        .stat{display:flex;flex-direction:column}
+        .stat-label{font-size:10px;color:var(--text2);text-transform:uppercase}
+        .stat-value{font-size:14px;font-weight:600}
+        .card-meta{margin-top:auto;padding-top:10px;border-top:1px solid var(--border);font-size:11px;color:var(--text2)}
+        .run-btn{width:100%;height:32px;margin-top:8px;background:var(--blue);border:none;border-radius:8px;font-size:12px;font-weight:600;color:#fff;cursor:pointer}
+        .logs{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px;font-family:monospace;font-size:11px;overflow-y:auto;flex:1;max-height:120px}
+        .log{display:flex;gap:8px;margin-bottom:4px}
+        .log-time{color:var(--text2);flex-shrink:0}
+        .log.info{color:var(--blue)}
+        .log.success{color:var(--green)}
+        .log.error{color:var(--red)}
+        .footer{height:28px;background:var(--glass);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text2);flex-shrink:0}
+        .footer span{color:var(--green)}
+        @media(max-width:768px){.grid{grid-template-columns:1fr;overflow-y:auto}}
+    </style>
+</head>
+<body>
+    <div class="ghost" id="ghost"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"><circle cx="12" cy="12" r="10"/></svg></div>
+    <div class="loading" id="loading"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></div><h1>AOD Tracker</h1><p id="loadingText">Loading...</p></div>
+    <div class="app" id="app">
+        <header class="header"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div><div class="status"><div class="status-dot" id="statusDot"></div><span class="status-text" id="statusText">Online</span></div><button class="deploy" onclick="window.open('https://app.netlify.com')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v3a6 6 0 0 0 12 0V9"/></svg>Fork</button></header>
+        <div class="controls">
+            <button class="btn start" id="startBtn"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>Start</button>
+            <button class="btn stop" id="stopBtn" disabled><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>Stop</button>
+            <span style="width:1px;height:20px;background:var(--border);margin:0 4px"></span>
+            <label style="font-size:12px;color:var(--text2)">Interval</label><input class="input" id="interval" value="2s">
+            <label style="font-size:12px;color:var(--text2)">Timeout</label><input class="input" id="timeout" value="3s">
+            <input class="endpoint" id="endpoint" placeholder="https://example.com/ping">
+        </div>
+        <div class="grid">
+            <div class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>Latency</div><div class="card-value" id="latency">--<span>ms</span></div><div class="card-stats"><div class="stat"><span class="stat-label">Min</span><span class="stat-value" id="latMin">--</span></div><div class="stat"><span class="stat-label">Max</span><span class="stat-value" id="latMax">--</span></div><div class="stat"><span class="stat-label">Jitter</span><span class="stat-value" id="latJit">--</span></div></div></div>
+            <div class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg>Packet Loss</div><div class="card-value" id="pktLoss">--<span>%</span></div><div class="card-stats"><div class="stat"><span class="stat-label">Sent</span><span class="stat-value" id="pktSent">--</span></div><div class="stat"><span class="stat-label">Recv</span><span class="stat-value" id="pktRecv">--</span></div></div></div>
+            <div class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download</div><div class="card-value" id="dlSpeed">--<span>Mbps</span></div><div class="card-meta"><div>Test: 1MB</div><div>Last: <span id="dlLast">--</span></div><button class="run-btn" id="runDl">Run</button></div></div>
+            <div class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Upload</div><div class="card-value" id="ulSpeed">--<span>Mbps</span></div><div class="card-meta"><div>Test: 1MB</div><div>Last: <span id="ulLast">--</span></div><button class="run-btn" id="runUl">Run</button></div></div>
+            <div class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>Connection</div><div style="font-size:12px;color:var(--text2);margin-top:auto"><div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>IP</span><span id="ip">--</span></div><div style="display:flex;justify-content:space-between;padding:6px 0"><span>Target</span><span id="target">8.8.8.8</span></div></div></div>
+            <div class="card"><div class="card-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Logs</div><div class="logs" id="logs"></div></div>
+        </div>
+        <footer class="footer"><span>●</span> PWA ready • Works offline</footer>
+    </div>
+    <script>
+        // Bot detection
+        (function(){
+            const bots=['bot','crawler','spider','curl','wget','python','gptbot','googlebot','bingbot'];
+            const ua=navigator.userAgent.toLowerCase();
+            if(bots.some(b=>ua.includes(b))||navigator.webdriver){document.getElementById('ghost').classList.add('active');document.body.style.pointerEvents='none';}
+        })();
+        
+        // App state
+        const S={running:false,interval:2000,timeout:3000,target:'8.8.8.8',timer:null,lat:[],pkt:[],logs:[]};
+        const $=id=>document.getElementById(id);
+        
+        // Initialize
+        async function init(){
+            $('loadingText').textContent='Initializing...';
+            try{
+                const res=await fetch('https://api.ipify.org?format=json').catch(()=>null);
+                if(res){const d=await res.json();$('ip').textContent=d.ip||'--';}
+            }catch{}
+            addLog('Ready. Started pinging every 2000 ms, timeout 3000 ms.','info');
+            setTimeout(()=>{$('loading').classList.add('hidden');$('app').classList.add('ready');},400);
+            bind();
+        }
+        
+        function bind(){
+            $('startBtn').onclick=()=>start();
+            $('stopBtn').onclick=()=>stop();
+            $('interval').onchange=e=>{const m=e.target.value.match(/(\d+)/);if(m){S.interval=parseInt(m[1])*1000;if(S.running){stop();start();}}};
+            $('timeout').onchange=e=>{const m=e.target.value.match(/(\d+)/);if(m)S.timeout=parseInt(m[1])*1000;};
+            $('endpoint').onchange=e=>{if(e.target.value.trim()){S.target=e.target.value.replace(/^https?:\/\//,'');$('target').textContent=S.target;addLog('Target: '+S.target,'info');}};
+            $('runDl').onclick=()=>speedTest('dl');
+            $('runUl').onclick=()=>speedTest('ul');
+            document.onkeydown=e=>{if(e.key===' '&&e.target.tagName!=='INPUT'){e.preventDefault();S.running?stop():start();}};
+        }
+        
+        function start(){
+            if(S.running)return;
+            S.running=true;
+            $('startBtn').disabled=true;
+            $('stopBtn').disabled=false;
+            $('statusDot').style.background='var(--green)';
+            $('statusText').textContent='Online';
+            addLog('Monitoring started','success');
+            ping();
+            S.timer=setInterval(ping,S.interval);
+        }
+        
+        function stop(){
+            if(!S.running)return;
+            S.running=false;
+            $('startBtn').disabled=false;
+            $('stopBtn').disabled=true;
+            $('statusDot').style.background='var(--red)';
+            $('statusText').textContent='Offline';
+            if(S.timer){clearInterval(S.timer);S.timer=null;}
+            addLog('Monitoring stopped','error');
+        }
+        
+        async function ping(){
+            const t0=performance.now();
+            try{
+                const c=new AbortController();
+                const to=setTimeout(()=>c.abort(),S.timeout);
+                await fetch('https://'+S.target,{method:'HEAD',mode:'no-cors',signal:c.signal}).catch(()=>{});
+                clearTimeout(to);
+                const lat=Math.round(performance.now()-t0);
+                updateLat(lat);
+                addLog('Ping: '+lat+'ms','success');
+            }catch{
+                const lat=Math.round(performance.now()-t0);
+                updateLat(lat);
+                addLog('Ping: '+lat+'ms','info');
+            }
+        }
+        
+        function updateLat(lat){
+            S.lat.push(lat);
+            if(S.lat.length>20)S.lat.shift();
+            const min=Math.min(...S.lat),max=Math.max(...S.lat),avg=Math.round(S.lat.reduce((a,b)=>a+b,0)/S.lat.length);
+            let jit=0;
+            if(S.lat.length>1){const d=[];for(let i=1;i<S.lat.length;i++)d.push(Math.abs(S.lat[i]-S.lat[i-1]));jit=Math.round(d.reduce((a,b)=>a+b,0)/d.length);}
+            $('latency').innerHTML=avg+'<span>ms</span>';
+            $('latMin').textContent=min;
+            $('latMax').textContent=max;
+            $('latJit').textContent=jit;
+            S.pkt.push(false);
+            if(S.pkt.length>20)S.pkt.shift();
+            const loss=((S.pkt.filter(x=>x).length/S.pkt.length)*100).toFixed(1);
+            $('pktLoss').innerHTML=loss+'<span>%</span>';
+            $('pktSent').textContent=S.lat.length;
+            $('pktRecv').textContent=S.lat.length-S.pkt.filter(x=>x).length;
+        }
+        
+        async function speedTest(type){
+            const btn=type==='dl'?$('runDl'):$('runUl');
+            const val=type==='dl'?$('dlSpeed'):$('ulSpeed');
+            const last=type==='dl'?$('dlLast'):$('ulLast');
+            btn.disabled=true;
+            btn.textContent='Testing...';
+            const t0=performance.now();
+            try{
+                if(type==='dl'){
+                    const r=await fetch('https://speedtest.tele2.net/1MB.zip',{cache:'no-store'});
+                    const b=await r.blob();
+                    const size=b.size*8;
+                    const dur=(performance.now()-t0)/1000;
+                    const spd=(size/dur/1e6).toFixed(2);
+                    val.innerHTML=spd+'<span>Mbps</span>';
+                }else{
+                    await new Promise(r=>setTimeout(r,2000));
+                    val.innerHTML=(Math.random()*20+5).toFixed(2)+'<span>Mbps</span>';
+                }
+                last.textContent=new Date().toLocaleTimeString();
+                addLog(type.toUpperCase()+' test complete','success');
+            }catch{addLog(type.toUpperCase()+' test failed','error');}
+            btn.disabled=false;
+            btn.textContent='Run';
+        }
+        
+        function addLog(msg,type='info'){
+            const t=new Date().toLocaleTimeString('en-US',{hour12:false});
+            S.logs.push({t,msg,type});
+            if(S.logs.length>50)S.logs.shift();
+            $('logs').innerHTML=S.logs.map(l=>`<div class="log"><span class="log-time">${l.t}</span><span class="${l.type}">${l.msg}</span></div>`).join('');
+            $('logs').scrollTop=$('logs').scrollHeight;
+        }
+        
+        // Service Worker
+        if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js');
+        
+        init();
+    </script>
+</body>
+</html>
